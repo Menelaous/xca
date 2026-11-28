@@ -99,6 +99,7 @@ jobs:
     # windeployqt already stages the MinGW runtime DLLs beside xca.exe.
     # Avoid copying them from a second, runner-specific toolchain path.
 
+    # CMake install now handles optional MinGW runtime DLLs without assuming a fixed runner path.
     - name: Install portable build
       if: matrix.os == 'windows'
       shell: pwsh
