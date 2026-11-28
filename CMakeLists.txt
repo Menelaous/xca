@@ -313,11 +313,18 @@ elseif(WIN32)
       DESTINATION ${RUNTIME_DEST}
       FILES_MATCHING PATTERN "${QT}*.dll"
   )
+  # windeployqt --compiler-runtime stages the MinGW runtime DLLs when
+  # available. Install them as optional matches so a runner/toolchain that
+  # places them elsewhere does not make the entire install target fail.
+  install(DIRECTORY ${CMAKE_BINARY_DIR}/
+      DESTINATION ${RUNTIME_DEST}
+      FILES_MATCHING
+        PATTERN "libgcc_s_seh-1.dll"
+        PATTERN "libstdc++-6.dll"
+        PATTERN "libwinpthread-1.dll"
+        PATTERN "vcruntime140.dll"
+  )
   install(FILES
-        ${CMAKE_BINARY_DIR}/libgcc_s_seh-1.dll
-        ${CMAKE_BINARY_DIR}/libstdc++-6.dll
-        ${CMAKE_BINARY_DIR}/libwinpthread-1.dll
-        ${SYSTEM32}/vcruntime140.dll
         ${OPENSSL_ROOT_DIR}/bin/libcrypto-${OPENSSL_LIBRARY_MAJOR}-x64.dll
       DESTINATION ${RUNTIME_DEST}
   )
