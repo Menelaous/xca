@@ -159,6 +159,10 @@ if (APPLE)
 
 elseif(WIN32)
 
+  # Install into the build tree so the portable package can be assembled
+  # without requiring administrator permissions or writing to Program Files.
+  set(CMAKE_INSTALL_PREFIX "${CMAKE_BINARY_DIR}" CACHE PATH
+      "Portable Windows staging directory" FORCE)
   set(RUNTIME_DEST ${CMAKE_PROJECT_NAME}-qt${QT_VERSION_MAJOR}-portable-${PROJECT_VERSION})
   if (${QT_VERSION} VERSION_LESS 6.7.0)
     set(WINDOWSSTYLE "windowsvistastyle")
@@ -328,8 +332,20 @@ elseif(WIN32)
         ${OPENSSL_ROOT_DIR}/bin/libcrypto-${OPENSSL_LIBRARY_MAJOR}-x64.dll
       DESTINATION ${RUNTIME_DEST}
   )
-  install(CODE "execute_process(COMMAND cmake -E chdir \${CMAKE_INSTALL_PREFIX} tar cvf ${RUNTIME_DEST}.zip --format=zip -- ${RUNTIME_DEST})")
-  set(CMAKE_INSTALL_PREFIX ${CMAKE_BINARY_DIR})
+  # Create the ZIP with CMake's built-in tar implementation. Calling an
+  # external "tar" executable here is not portable across Windows runners.
+  install(CODE
+    "execute_process(
+      COMMAND \"${CMAKE_COMMAND}\" -E tar cf
+              \"${CMAKE_BINARY_DIR}/${RUNTIME_DEST}.zip\"
+              --format=zip \"${RUNTIME_DEST}\"
+      WORKING_DIRECTORY \"${CMAKE_BINARY_DIR}\"
+      RESULT_VARIABLE _xca_zip_result
+    )
+    if(NOT _xca_zip_result EQUAL 0)
+      message(FATAL_ERROR \"Failed to create portable ZIP: ${_xca_zip_result}\")
+    endif()"
+  )
 
 else()
   if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
