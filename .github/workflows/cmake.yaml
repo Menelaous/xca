@@ -129,10 +129,6 @@ jobs:
         cmake --build ${{github.workspace}}/build -t tests
         ctest --test-dir ${{github.workspace}}/build -L console --output-on-failure
 
-    - name: Pack
-      run: |
-        cd ${{github.workspace}}/build
-        cpack -C ${{env.BUILD_TYPE}}
 
     - name: Deploy
       uses: actions/upload-artifact@v4
