@@ -12,8 +12,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-        - qt: "5.15.2"
-          winarch: win64_msvc2019_64
         - qt: "6.12.1"
           winarch: win64_msvc2022_64
 
@@ -64,7 +62,8 @@ jobs:
           -DVCPKG_TARGET_TRIPLET=x64-windows-static-md `
           -DOPENSSL_USE_STATIC_LIBS=TRUE `
           "-DCMAKE_RUNTIME_OUTPUT_DIRECTORY_RELEASE=${{github.workspace}}/build" `
-          -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_BUILD_TYPE=Release `
+          -DQTFIXEDVERSION=Qt6
 
     - name: Build
       run: cmake --build build --config Release --parallel 5 --verbose
