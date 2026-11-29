@@ -13,7 +13,7 @@
 #include <QRegularExpression>
 #include "entropy.h"
 
-QString getUserSettingsDir()
+const QString getUserSettingsDir()
 {
 	return QString(".");
 }
