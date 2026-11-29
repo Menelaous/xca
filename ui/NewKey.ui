@@ -168,7 +168,7 @@
          </sizepolicy>
         </property>
         <property name="toolTip">
-         <string>Usually at least 2048 bit keys are recommended</string>
+         <string>For new RSA keys, 3072 bits or more are recommended</string>
         </property>
        </widget>
       </item>
