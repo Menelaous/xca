@@ -85,8 +85,13 @@ configure_file(local.h.in local.h)
 
 ##### Libraries and executables
 add_library(xcalib STATIC)
-add_executable(${CMAKE_PROJECT_NAME} img/imgres.qrc lib/main.cpp
-        ${UI_FILES} ${PROJECT_BINARY_DIR}/local.h)
+if(WIN32)
+  qt_add_executable(${CMAKE_PROJECT_NAME} WIN32 img/imgres.qrc lib/main.cpp
+          lib/cmdline.cpp ${UI_FILES} ${PROJECT_BINARY_DIR}/local.h)
+else()
+  qt_add_executable(${CMAKE_PROJECT_NAME} img/imgres.qrc lib/main.cpp
+          lib/cmdline.cpp ${UI_FILES} ${PROJECT_BINARY_DIR}/local.h)
+endif()
 add_executable(xcadoc ${PROJECT_BINARY_DIR}/local.h)
 add_executable(xcaexport ${PROJECT_BINARY_DIR}/local.h)
 
@@ -299,7 +304,7 @@ elseif(WIN32)
   if(MINGW)
     target_link_options(${CMAKE_PROJECT_NAME} PRIVATE -mwindows -MD)
   elseif(MSVC)
-    target_link_options(${CMAKE_PROJECT_NAME} PRIVATE /SUBSYSTEM:WINDOWS)
+    # qt_add_executable(WIN32) configures the GUI entry point and subsystem.
   endif()
   install(DIRECTORY
       ${CMAKE_BINARY_DIR}/platforms
