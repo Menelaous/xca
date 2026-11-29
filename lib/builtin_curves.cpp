@@ -18,12 +18,11 @@
 static const QList<int> rfc5480_curve_nids()
 {
 	return QList<int> {
-	/* Preferred modern curves first; legacy curves remain available. */
+	NID_X9_62_prime192v1,
+	NID_secp224r1,
 	NID_X9_62_prime256v1,
 	NID_secp384r1,
 	NID_secp521r1,
-	NID_secp224r1,
-	NID_X9_62_prime192v1,
 	};
 };
 
