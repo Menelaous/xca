@@ -41,7 +41,7 @@ void test_main::newKey()
 	dlg->keyType->setCurrentIndex(2);
 	QCOMPARE(dlg->curveBox->isVisible(),true);
 	QCOMPARE(dlg->curveLabel->isVisible(),true);
-	dlg->curveBox->setCurrentIndex(2);
+	dlg->curveBox->setCurrentIndex(dlg->curveBox->findData(NID_secp521r1));
 	QCOMPARE(dlg->getKeyJob().toString(), "EC:secp521r1");
 #ifdef EVP_PKEY_ED25519
 	/* Select Edwards Curve */
