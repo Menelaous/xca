@@ -8,10 +8,7 @@
 #include <QTest>
 #include <QDir>
 
-#include <sys/types.h>
-#include <sys/stat.h>
-#include <fcntl.h>
-#include <unistd.h>
+#include <QFile>
 
 #include "lib/pki_multi.h"
 #include "lib/db_x509.h"
@@ -40,13 +37,9 @@ void check_pems(const QString &name, int n, QStringList matches = QStringList())
 	}
 	QByteArray all = F.readAll();
 #else
-	int fd = open(qPrintable(name), O_RDONLY);
-	Q_ASSERT(fd != -1);
-	char buf[65536];
-	ssize_t ret = read(fd, buf, sizeof buf);
-	Q_ASSERT(ret != -1);
-	QByteArray all(buf, ret);
-	close(fd);
+	QFile file(name);
+	Q_ASSERT(file.open(QIODevice::ReadOnly));
+	QByteArray all = file.readAll();
 #endif
 	qDebug() << "ALL" << name << all.size();
 
