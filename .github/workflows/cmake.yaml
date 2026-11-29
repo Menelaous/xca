@@ -4,35 +4,20 @@ on: [ push, pull_request, workflow_dispatch ]
 
 env:
   BUILD_TYPE: Release
-  MSYS: D:\\msys2
+  VCPKG_COMMIT: ba33ef1a2fb3c6519e819cd767bb8fd1677f1323
 
 jobs:
   build:
     strategy:
       fail-fast: false
       matrix:
-
-        os: [ windows ]
-        qt: [ "5.15.2", "6.12.1" ]
-
         include:
-        - os: windows
-          generator: MinGW Makefiles
-          openssl_root: D:\\openssl
-          artifact: build/xca-qt*-portable-*.zip
-          host: windows
+        - qt: "5.15.2"
+          winarch: win64_msvc2019_64
+        - qt: "6.12.1"
+          winarch: win64_msvc2022_64
 
-        - os: windows
-          qt: "5.15.2"
-          winarch: win64_mingw81
-          runs: windows-2022
-
-        - os: windows
-          qt: "6.12.1"
-          winarch: win64_mingw
-          runs: windows-2022
-
-    runs-on: ${{matrix.runs}}
+    runs-on: windows-2022
 
     steps:
     - name: Install Python 3.10
@@ -50,38 +35,21 @@ jobs:
       with:
         arch: ${{matrix.winarch}}
         version: ${{matrix.qt}}
+        aqtversion: "==3.3.*"
         # Qt 6.11+ changed the Windows repository layout; use the merged aqt fix.
         aqtsource: "git+https://github.com/miurahr/aqtinstall.git@8c3695d4a4e1ceabf6a74dc6c79681656dc6b74b"
 
-    - name: Install MSYS2 and OpenSSL on Windows
-      uses: msys2/setup-msys2@v2
-      if: matrix.os == 'windows'
-      with:
-        location: ${{env.MSYS}}
-        msystem: mingw64
-        install: mingw-w64-x86_64-openssl
-
-    - name: Pin OpenSSL 3 for MinGW
-      if: matrix.os == 'windows'
-      shell: msys2 {0}
-      run: |
-        # MSYS2's rolling package can move to OpenSSL 4. Pin the last tested
-        # OpenSSL 3 MinGW package so the ABI and DLL names remain predictable.
-        pacman -U --noconfirm https://mirror.msys2.org/mingw/mingw64/mingw-w64-x86_64-openssl-3.6.5-1-any.pkg.tar.zst
-        openssl version
-        openssl version | grep -E '^OpenSSL 3[.]'
-
-    - name: Stage OpenSSL without MinGW headers
-      if: matrix.os == 'windows'
+    - name: Install pinned vcpkg and static OpenSSL
       shell: pwsh
       run: |
-        $source = "${{env.MSYS}}\\msys64\\mingw64"
-        $target = "D:\\openssl"
-        New-Item -ItemType Directory -Force -Path "$target\\include", "$target\\lib", "$target\\bin" | Out-Null
-        Copy-Item "$source\\include\\openssl" "$target\\include\\openssl" -Recurse -Force
-        Copy-Item "$source\\lib\\*.dll.a" "$target\\lib" -Force
-        Copy-Item "$source\\lib\\*.a" "$target\\lib" -Force
-        Copy-Item "$source\\bin\\libcrypto-3-x64.dll", "$source\\bin\\libssl-3-x64.dll" "$target\\bin" -Force
+        $root = Join-Path $env:RUNNER_TEMP "vcpkg"
+        git clone https://github.com/microsoft/vcpkg.git $root
+        git -C $root checkout $env:VCPKG_COMMIT
+        & "$root/bootstrap-vcpkg.bat" -disableMetrics
+        & "$root/vcpkg.exe" install openssl:x64-windows-static-md
+        if ($LASTEXITCODE -ne 0) { throw "vcpkg OpenSSL installation failed" }
+        "VCPKG_ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+        "VCPKG_DEFAULT_TRIPLET=x64-windows-static-md" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
     - name: Checkout XCA
       uses: actions/checkout@v4
@@ -89,49 +57,54 @@ jobs:
         fetch-depth: 0
 
     - name: Configure
-      # No YAML Multiline mechanism (>, |, \\, >-, >+2 whatever) works as expected
-      # Give up. Live with the long line
-      run: cmake -B ${{github.workspace}}/build -G "${{matrix.generator}}" -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -DOPENSSL_ROOT_DIR=${{matrix.openssl_root}} --warn-uninitialized
+      shell: pwsh
+      run: |
+        cmake -S . -B build -G "Visual Studio 17 2022" -A x64 `
+          "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" `
+          -DVCPKG_TARGET_TRIPLET=x64-windows-static-md `
+          -DOPENSSL_USE_STATIC_LIBS=TRUE `
+          "-DCMAKE_RUNTIME_OUTPUT_DIRECTORY_RELEASE=${{github.workspace}}/build" `
+          -DCMAKE_BUILD_TYPE=Release
 
     - name: Build
-      run: cmake --build ${{github.workspace}}/build -j 5 -v
+      run: cmake --build build --config Release --parallel 5 --verbose
 
-    # windeployqt already stages the MinGW runtime DLLs beside xca.exe.
-    # Avoid copying them from a second, runner-specific toolchain path.
-
-    # CMake install now handles optional MinGW runtime DLLs without assuming a fixed runner path.
     - name: Install portable build
-      if: matrix.os == 'windows'
       shell: pwsh
       run: |
-        cmake --build "${{github.workspace}}\\build" --target install --verbose
+        cmake --build build --config Release --target install --verbose
 
     - name: Verify portable Windows package
-      if: matrix.os == 'windows'
       shell: pwsh
       run: |
-        $archive = Get-ChildItem "${{github.workspace}}/build" -Filter "xca-qt*-portable-*.zip" | Select-Object -First 1
-        if (-not $archive) { throw "Portable ZIP was not created" }
-        $verifyDir = "${{github.workspace}}/build/portable-verify"
+        $archives = @(Get-ChildItem "build" -Filter "xca-qt*-portable-*.zip")
+        if ($archives.Count -ne 1) { throw "Expected exactly one portable ZIP, found $($archives.Count)" }
+        $archive = $archives[0]
+        $verifyDir = Join-Path $env:RUNNER_TEMP "portable-verify"
         Expand-Archive -LiteralPath $archive.FullName -DestinationPath $verifyDir -Force
         $exe = Get-ChildItem $verifyDir -Recurse -Filter "xca.exe" | Select-Object -First 1
         if (-not $exe) { throw "xca.exe is missing from portable ZIP" }
         $root = $exe.Directory.FullName
         $qtMajor = "${{matrix.qt}}".Split('.')[0]
-        foreach ($required in @("Qt${qtMajor}Core.dll", "libcrypto-3-x64.dll", "platforms/qwindows.dll", "sqldrivers/qsqlite.dll")) {
+        foreach ($required in @("Qt${qtMajor}Core.dll", "platforms/qwindows.dll", "sqldrivers/qsqlite.dll")) {
           if (-not (Test-Path (Join-Path $root $required))) { throw "Required portable dependency missing: $required" }
+        }
+        if (Get-ChildItem $root -Filter "libcrypto*.dll" -ErrorAction SilentlyContinue) {
+          throw "OpenSSL must be statically linked in the MSVC portable build"
+        }
+        if (Get-ChildItem $root -Filter "libssl*.dll" -ErrorAction SilentlyContinue) {
+          throw "Unexpected OpenSSL runtime DLL in the MSVC portable build"
         }
 
     - name: Test
-      # Execute tests defined by the CMake configuration.
-      # See https://cmake.org/cmake/help/latest/manual/ctest.1.html for more detail
       run: |
-        cmake --build ${{github.workspace}}/build -t tests
-        ctest --test-dir ${{github.workspace}}/build -L console --output-on-failure
+        cmake --build build --config Release --target tests
+        ctest --test-dir build -C Release -L console --output-on-failure
 
-
-    - name: Deploy
+    - name: Deploy portable ZIP
+      id: upload-portable
       uses: actions/upload-artifact@v4
       with:
-        path: ${{matrix.artifact}}
-        name: ${{matrix.os}}-${{matrix.qt}}
+        path: build/xca-qt*-portable-*.zip
+        name: windows-qt${{matrix.qt}}
+        if-no-files-found: error
