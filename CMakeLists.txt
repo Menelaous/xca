@@ -161,7 +161,7 @@ elseif(WIN32)
 
   # Install into the build tree so the portable package can be assembled
   # without requiring administrator permissions or writing to Program Files.
-  set(CMAKE_INSTALL_PREFIX "${CMAKE_BINARY_DIR}" CACHE PATH
+  set(CMAKE_INSTALL_PREFIX "${CMAKE_BINARY_DIR}/../portable-stage" CACHE PATH
       "Portable Windows staging directory" FORCE)
   set(RUNTIME_DEST ${CMAKE_PROJECT_NAME}-qt${QT_VERSION_MAJOR}-portable-${PROJECT_VERSION})
   if (${QT_VERSION} VERSION_LESS 6.7.0)
@@ -339,7 +339,7 @@ elseif(WIN32)
       COMMAND \"${CMAKE_COMMAND}\" -E tar cf
               \"${CMAKE_BINARY_DIR}/${RUNTIME_DEST}.zip\"
               --format=zip \"${RUNTIME_DEST}\"
-      WORKING_DIRECTORY \"${CMAKE_BINARY_DIR}\"
+      WORKING_DIRECTORY \"${CMAKE_INSTALL_PREFIX}\"
       RESULT_VARIABLE _xca_zip_result
     )
     if(NOT _xca_zip_result EQUAL 0)
