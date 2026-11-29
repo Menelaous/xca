@@ -13,7 +13,7 @@ jobs:
       matrix:
 
         os: [ windows ]
-        qt: [ "5.15.2", "6.12.1" ]
+        qt: [ "6.12.1" ]
 
         include:
         - os: windows
@@ -21,11 +21,6 @@ jobs:
           openssl_root: D:\\openssl
           artifact: build/xca-qt*-portable-*.zip
           host: windows
-
-        - os: windows
-          qt: "5.15.2"
-          winarch: win64_mingw81
-          runs: windows-2022
 
         - os: windows
           qt: "6.12.1"
