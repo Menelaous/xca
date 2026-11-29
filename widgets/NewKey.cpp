@@ -175,6 +175,9 @@ void NewKey::updateCurves(unsigned min, unsigned max, unsigned long ec_flags)
 
 	int default_index = curveBox->findData(
 				QVariant(keyjob::defaultjob.ec_nid));
+	if (default_index == -1)
+		default_index = curveBox->findData(
+				QVariant(NID_X9_62_prime256v1));
 	curveBox->setCurrentIndex(default_index == -1 ? 0 : default_index);
 #else
 	(void)min; (void)max; (void)ec_flags;
