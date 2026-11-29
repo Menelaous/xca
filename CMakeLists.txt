@@ -104,11 +104,6 @@ elseif(WIN32)
   if (NOT CMAKE_PREFIX_PATH)
     set(CMAKE_PREFIX_PATH $ENV{UserProfile} $ENV{PROGRAMFILES}/OpenSSL-Win64)
   endif()
-  if (OPENSSL_VERSION VERSION_GREATER_EQUAL 3.0.0)
-    set(OPENSSL_LIBRARY_MAJOR "3")
-  else()
-    set(OPENSSL_LIBRARY_MAJOR "1_1")
-  endif()
   file(TO_CMAKE_PATH $ENV{WINDIR}/system32 SYSTEM32)
 endif()
 
@@ -290,7 +285,11 @@ elseif(WIN32)
      ${CMAKE_BINARY_DIR}/misc/misc.wxs
      ${CMAKE_BINARY_DIR}/misc/dynamic.wxs
   )
-  target_link_options(${CMAKE_PROJECT_NAME} PRIVATE -mwindows -MD)
+  if(MINGW)
+    target_link_options(${CMAKE_PROJECT_NAME} PRIVATE -mwindows -MD)
+  elseif(MSVC)
+    target_link_options(${CMAKE_PROJECT_NAME} PRIVATE /SUBSYSTEM:WINDOWS)
+  endif()
   install(DIRECTORY
       ${CMAKE_BINARY_DIR}/platforms
       ${CMAKE_BINARY_DIR}/sqldrivers
@@ -326,12 +325,19 @@ elseif(WIN32)
         PATTERN "libgcc_s_seh-1.dll"
         PATTERN "libstdc++-6.dll"
         PATTERN "libwinpthread-1.dll"
-        PATTERN "vcruntime140.dll"
+        PATTERN "vcruntime*.dll"
+        PATTERN "msvcp*.dll"
+        PATTERN "concrt*.dll"
+        PATTERN "vcomp*.dll"
   )
-  install(FILES
-        ${OPENSSL_ROOT_DIR}/bin/libcrypto-${OPENSSL_LIBRARY_MAJOR}-x64.dll
-      DESTINATION ${RUNTIME_DEST}
-  )
+  # The MSVC CI build links OpenSSL statically (x64-windows-static-md),
+  # so no OpenSSL runtime DLL is required in the portable package.
+  if(MINGW)
+    install(FILES
+          ${OPENSSL_ROOT_DIR}/bin/libcrypto-${OPENSSL_LIBRARY_MAJOR}-x64.dll
+        DESTINATION ${RUNTIME_DEST}
+    )
+  endif()
   # Create the ZIP with CMake's built-in tar implementation. Calling an
   # external "tar" executable here is not portable across Windows runners.
   install(CODE
