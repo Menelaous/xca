@@ -68,7 +68,7 @@ class keyListItem
 	keyListItem(const keytype &t = keytype())
 		: ktype(t)
 	{
-		printname = ktype.name == "DSA" ? tr("DSA (legacy)") : ktype.name;
+		printname = ktype.name == "DSA" ? QStringLiteral("DSA (legacy)") : ktype.name;
 		card = false;
 		slot = slotid();
 		minKeySize = 0;
